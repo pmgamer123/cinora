@@ -1,4 +1,4 @@
-# flimmer
+# Cinora
 
 Filme und Serien aus deinen Streaming-Abos an einem Ort: Top 10, Neuheiten, Demnächst im Kino, Trailer und der direkte Weg in die App des jeweiligen Dienstes.
 

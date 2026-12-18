@@ -2,17 +2,20 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>flimmer</title>
+<title>Cinora</title>
 <meta name="description" content="Alle Filme und Serien aus deinen Streaming-Abos an einem Ort: neu, beliebt, demnächst, mit Trailern, Bildern und direktem Absprung in die jeweilige App.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#09090c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="flimmer">
+<meta name="apple-mobile-web-app-title" content="Cinora">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://api.themoviedb.org">
 <link rel="preconnect" href="https://image.tmdb.org">
 <style>
@@ -43,7 +46,9 @@ img.bad{visibility:hidden}
 #top{position:fixed;inset:0 0 auto;z-index:20;padding:calc(var(--top) + 10px) var(--gut) 10px;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
 #top.solid{background:rgba(9,9,12,.62);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);border-bottom-color:rgba(255,255,255,.08)}
 .hrow{display:flex;align-items:center;gap:10px;max-width:1400px;margin:auto}
-.brand{font-weight:900;font-size:30px;letter-spacing:-.06em;line-height:1;background:linear-gradient(180deg,#ff6b76,#e0122a);-webkit-background-clip:text;background-clip:text;color:transparent;margin-right:auto;padding-right:4px}
+.brand{display:flex;align-items:center;gap:8px;margin-right:auto;font:600 27px/1 Outfit,-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;letter-spacing:.01em}
+.brand span{background:linear-gradient(180deg,#fff 30%,#ffc9d0);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:2px}
+.mark{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 10px rgba(255,48,72,.55))}
 .seg{display:flex;border-radius:999px;padding:3px}
 .seg button{padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;color:#d4d4d8;min-height:36px;white-space:nowrap}
 .seg button.on{background:rgba(255,255,255,.92);color:#000}
@@ -268,7 +273,8 @@ ol.steps a{color:#fff;font-weight:600}
 #onboard{position:fixed;inset:0;z-index:60;display:none;place-items:center;padding:calc(var(--top) + 20px) 18px calc(var(--bot) + 20px);overflow-y:auto;background:radial-gradient(60% 45% at 15% 20%,#7a0f1c 0%,transparent 70%),radial-gradient(55% 40% at 90% 30%,#2a1b6b 0%,transparent 70%),radial-gradient(70% 50% at 50% 100%,#5b0a14 0%,transparent 70%),#09090c}
 #onboard.open{display:grid}
 .ocard{width:min(520px,100%);border-radius:32px;padding:28px 24px}
-.ocard .brand{font-size:44px;margin-bottom:8px;display:inline-block}
+.ocard .brand{font-size:40px;margin-bottom:14px}
+.ocard .mark{width:52px;height:52px}
 .ocard h1{font-size:28px;line-height:1.1;font-weight:800;margin-bottom:10px}
 .ocard > p{color:#d4d4d8;margin:0 0 16px}
 .err{color:#ff8a94;font-size:14px;min-height:20px;margin:8px 0 0}
@@ -282,7 +288,7 @@ ol.steps a{color:#fff;font-weight:600}
 
 <header id="top">
   <div class="hrow">
-    <div class="brand" aria-label="flimmer">flimmer</div>
+    <div class="brand" aria-label="Cinora"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="mkr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ff8b99"/></linearGradient><linearGradient id="mkt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7183"/><stop offset="1" stop-color="#e3102c"/></linearGradient></defs><path d="M388.4 152.6 A168 168 0 1 0 388.4 359.4" fill="none" stroke="url(#mkr)" stroke-width="46" stroke-linecap="round"/><path d="M238.0 191.0Q212.0 176.0 212.0 206.0L212.0 306.0Q212.0 336.0 238.0 321.0L324.0 271.0Q350.0 256.0 324.0 241.0Z" fill="url(#mkt)"/></svg><span>Cinora</span></div>
     <div class="seg glass homeonly" id="typeSeg">
       <button data-t="movie" class="on">Filme</button>
       <button data-t="tv">Serien</button>
@@ -389,7 +395,7 @@ ol.steps a{color:#fff;font-weight:600}
       </div>
       <div class="group glass">
         <h3>Als App auf dem iPhone</h3>
-        <p>In Safari auf <b>Teilen</b> tippen, dann <b>Zum Home-Bildschirm</b>. flimmer startet danach wie eine echte App im Vollbild.</p>
+        <p>In Safari auf <b>Teilen</b> tippen, dann <b>Zum Home-Bildschirm</b>. Cinora startet danach wie eine echte App im Vollbild.</p>
       </div>
       <p class="note">Diese App nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert. Verfügbarkeiten in Streaming-Diensten stammen von JustWatch über TMDB. Trailer werden von YouTube abgespielt. Netflix, Prime Video, YouTube und alle anderen Namen und Logos gehören ihren Inhabern.</p>
     </div>
@@ -398,9 +404,9 @@ ol.steps a{color:#fff;font-weight:600}
 
 <div id="onboard" role="dialog" aria-modal="true" aria-label="Einrichtung">
   <form class="ocard glass" id="oform">
-    <div class="brand">flimmer</div>
+    <div class="brand"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path d="M388.4 152.6 A168 168 0 1 0 388.4 359.4" fill="none" stroke="url(#mkr)" stroke-width="46" stroke-linecap="round"/><path d="M238.0 191.0Q212.0 176.0 212.0 206.0L212.0 306.0Q212.0 336.0 238.0 321.0L324.0 271.0Q350.0 256.0 324.0 241.0Z" fill="url(#mkt)"/></svg><span>Cinora</span></div>
     <h1>Alles aus deinen Abos an einem Ort</h1>
-    <p>flimmer zeigt dir, was auf Netflix, Prime Video, YouTube und Co. neu und beliebt ist, spielt Trailer ab und öffnet den Film direkt in der richtigen App. Die Daten kommen kostenlos von TMDB, der Filmdatenbank.</p>
+    <p>Cinora zeigt dir, was auf Netflix, Prime Video, YouTube und Co. neu und beliebt ist, spielt Trailer ab und öffnet den Film direkt in der richtigen App. Die Daten kommen kostenlos von TMDB, der Filmdatenbank.</p>
     <ol class="steps">
       <li>Kostenloses Konto auf <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">themoviedb.org</a> erstellen.</li>
       <li>Unter <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Einstellungen → API</a> einen Schlüssel anfordern (Typ: Developer, Zweck: private App).</li>
