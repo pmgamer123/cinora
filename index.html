@@ -60,6 +60,16 @@ img.bad{visibility:hidden}
 .chip img{width:28px;height:28px;border-radius:9px}
 .chip.on{background:#fff;color:#000;border-color:#fff}
 .chip.on::after{display:none}
+.mseg{flex:none}
+.mseg button{min-height:34px}
+.vsep{flex:none;width:1px;background:rgba(255,255,255,.18);margin:6px 2px}
+.pill{display:inline-flex;align-items:center;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;background:rgba(255,255,255,.12);color:#e4e4e7;line-height:1.5}
+.pill.ok{background:rgba(52,199,89,.2);color:#5ee38a}
+.pill.pay{background:rgba(251,191,36,.18);color:#fcd34d}
+.avail h3{display:flex;align-items:center;gap:10px}
+.watch small.ok{color:#5ee38a}
+.watch small.pay{color:#fcd34d}
+.facts.sm{margin:12px 0 8px}
 .chip,.seg{box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -1px 1px rgba(255,255,255,.08)}
 body:not(.home) .homeonly{display:none}
 
@@ -367,9 +377,15 @@ ol.steps a{color:#fff;font-weight:600}
       <h2>Einstellungen</h2>
       <div class="group glass">
         <h3>Deine Abos</h3>
-        <p>Wähle aus, welche Dienste du hast. Danach richten sich Startseite, Filter und die Knöpfe zum Ansehen.</p>
+        <p>Wähle aus, welche Abos du hast. Mit dem Schalter oben auf der Startseite wechselst du zwischen „Im Abo“, „Kaufen“ und „Alles“.</p>
         <input class="inp" id="pf" type="search" placeholder="Dienst suchen, z. B. Disney" autocomplete="off">
         <div class="provs" id="provs"></div>
+      </div>
+      <div class="group glass">
+        <h3>Deine Shops zum Leihen und Kaufen</h3>
+        <p>Hier kostet jeder Film einzeln. Diese Shops zeigt Cinora, wenn oben „Kaufen“ oder „Alles“ gewählt ist.</p>
+        <input class="inp" id="sf" type="search" placeholder="Shop suchen, z. B. Apple" autocomplete="off">
+        <div class="provs" id="shops"></div>
       </div>
       <div class="group glass">
         <h3>Land</h3>
@@ -455,6 +471,8 @@ const S = {
   subs: store.get('subs', null),
   type: store.get('type', 'movie'),
   auto: store.get('auto', true),
+  mode: store.get('mode', 'abo'),
+  shops: store.get('shops', null),
   filter: 'all',
   list: store.get('list', []),
   view: 'home'
@@ -555,13 +573,23 @@ const watchArt = root => { for (const el of $$('[data-art]:not([data-obs])', roo
 
 /* Abos */
 function brand(n) {
+  if (/^Amazon Prime Video/i.test(n)) return 'Prime Video';
+  if (/^Amazon Video/i.test(n)) return 'Amazon';
   let s = n, prev;
-  do { prev = s; s = s.replace(/^Amazon\s+/i, '').replace(/\s+(with Ads|Basic|Standard|Premium|Free|Channel|Store|Kids)$/i, '').trim(); } while (s !== prev);
+  do { prev = s; s = s.replace(/\s+(with Ads|Basic|Standard|Premium|Free|Channel|Store|Kids)$/i, '').trim(); } while (s !== prev);
   return s;
 }
-function groups() {
+const MT = { abo: 'flatrate|free|ads', kauf: 'rent|buy', alle: 'flatrate|free|ads|rent|buy' };
+function active() {
+  if (S.mode === 'abo') return S.subs || [];
+  if (S.mode === 'kauf') return S.shops || [];
   const m = new Map();
-  for (const p of S.subs || []) {
+  for (const p of [...(S.subs || []), ...(S.shops || [])]) m.set(p.id, p);
+  return [...m.values()];
+}
+function groups(list = active()) {
+  const m = new Map();
+  for (const p of list) {
     const lab = brand(p.name);
     if (!m.has(lab)) m.set(lab, { label: lab, ids: [], logo: p.logo, yt: /youtube/i.test(p.name) });
     m.get(lab).ids.push(p.id);
@@ -579,11 +607,13 @@ async function loadProviders() {
   return allProv;
 }
 const DEFAULT = /^(Netflix|Amazon Prime Video|YouTube|YouTube Premium|YouTube Free)$/i;
+const SHOPS = /^(Amazon Video|Apple TV|Apple iTunes|Google Play Movies|YouTube|Rakuten TV|Sky Store)$/i;
+const slim = p => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path });
 async function ensureSubs() {
-  if (S.subs) return;
+  if (S.subs && S.shops) return;
   const all = await loadProviders();
-  S.subs = all.filter(p => DEFAULT.test(p.provider_name)).map(p => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path }));
-  store.set('subs', S.subs);
+  if (!S.subs) { S.subs = all.filter(p => DEFAULT.test(p.provider_name)).map(slim); store.set('subs', S.subs); }
+  if (!S.shops) { S.shops = all.filter(p => SHOPS.test(p.provider_name)).map(slim); store.set('shops', S.shops); }
 }
 async function loadGenres() {
   try {
@@ -629,10 +659,10 @@ function rowsFor() {
   const T = S.type, all = groups();
   const gs = S.filter === 'all' ? all : all.filter(g => g.label === S.filter);
   const ids = gs.flatMap(g => g.ids).join('|');
-  const yt = gs.length === 1 && gs[0].yt;
-  const mon = g => g ? 'flatrate|free|ads|rent|buy' : 'flatrate|free|ads';
-  const base = ids ? { watch_region: S.region, with_watch_providers: ids, with_watch_monetization_types: mon(yt) } : { watch_region: S.region };
-  const lab = !ids ? 'überall' : S.filter === 'all' ? 'in deinen Abos' : 'auf ' + gs[0].label;
+  const mt = MT[S.mode], kauf = S.mode === 'kauf';
+  const base = ids ? { watch_region: S.region, with_watch_providers: ids, with_watch_monetization_types: mt } : { watch_region: S.region, with_watch_monetization_types: mt };
+  const where = { abo: 'in deinen Abos', kauf: 'zum Leihen & Kaufen', alle: 'bei deinen Diensten' }[S.mode];
+  const lab = !ids ? (kauf ? 'zum Leihen & Kaufen' : 'überall') : S.filter === 'all' ? where : (kauf ? `bei ${gs[0].label} zum Kaufen` : `auf ${gs[0].label}`);
   const dk = T === 'movie' ? 'primary_release_date' : 'first_air_date';
   const D = '/discover/' + T;
   const G = T === 'movie'
@@ -642,7 +672,7 @@ function rowsFor() {
   return [
     { t: `Top 10 ${lab}`, kind: 'top', q: [D, { ...base, sort_by: 'popularity.desc' }] },
     { t: `Neu ${lab}`, kind: 'wide', q: [D, { ...base, sort_by: dk + '.desc', [dk + '.lte']: today(), 'vote_count.gte': T === 'movie' ? 15 : 5 }] },
-    ...(S.filter === 'all' && all.length > 1 ? all.map(g => ({ t: `Beliebt auf ${g.label}`, badge: g, q: [D, { watch_region: S.region, with_watch_providers: g.ids.join('|'), with_watch_monetization_types: mon(g.yt), sort_by: 'popularity.desc' }] })) : []),
+    ...(S.filter === 'all' && all.length > 1 ? all.map(g => ({ t: kauf ? `Bei ${g.label} leihen & kaufen` : `Beliebt auf ${g.label}`, badge: g, q: [D, { watch_region: S.region, with_watch_providers: g.ids.join('|'), with_watch_monetization_types: mt, sort_by: 'popularity.desc' }] })) : []),
     { t: 'Überall im Trend', kind: 'wide', q: [`/trending/${T}/week`, {}] },
     { t: `Hoch bewertet ${lab}`, q: [D, { ...base, sort_by: 'vote_average.desc', 'vote_count.gte': T === 'movie' ? 1500 : 400 }] },
     ...G.map(([id, n]) => ({ t: n, kind: wideG.has(id) ? 'wide' : '', q: [D, { ...base, with_genres: id, sort_by: 'popularity.desc' }] }))
@@ -785,11 +815,15 @@ heroSize.observe($('#hero'));
 
 function renderChips() {
   const gs = groups();
+  const MODES = [['abo', 'Im Abo'], ['kauf', 'Kaufen'], ['alle', 'Alles']];
+  const allLab = { abo: 'Alle Abos', kauf: 'Alle Shops', alle: 'Alle Dienste' }[S.mode];
   $('#chips').innerHTML =
-    `<button class="chip glass txt${S.filter === 'all' ? ' on' : ''}" data-f="all">Alle Abos</button>` +
+    `<div class="seg glass mseg" role="group" aria-label="Was angezeigt wird">${MODES.map(([m, l]) => `<button data-m="${m}" class="${S.mode === m ? 'on' : ''}" aria-pressed="${S.mode === m}">${l}</button>`).join('')}</div><span class="vsep"></span>` +
+    `<button class="chip glass txt${S.filter === 'all' ? ' on' : ''}" data-f="all">${allLab}</button>` +
     gs.map(g => `<button class="chip glass${S.filter === g.label ? ' on' : ''}" data-f="${esc(g.label)}">${g.logo ? `<img src="${IMG}w92${esc(g.logo)}" alt="">` : ''}${esc(g.label)}</button>`).join('') +
-    `<button class="chip glass txt" data-open="settings">${ico('plus')}Abos</button>`;
+    `<button class="chip glass txt" data-open="settings">${ico('plus')}${S.mode === 'kauf' ? 'Shops' : 'Dienste'}</button>`;
   for (const b of $$('#typeSeg button')) b.classList.toggle('on', b.dataset.t === S.type);
+  $('#newSeg [data-n="abos"]').textContent = { abo: 'In deinen Abos', kauf: 'Neu zum Kaufen', alle: 'Neu für dich' }[S.mode];
 }
 
 /* Neu & beliebt: Trailer direkt im Feed */
@@ -810,8 +844,8 @@ async function renderNew() {
       const ps = await Promise.all([1, 2].map(p => api('/movie/now_playing', { region: S.region, page: p })));
       items = ps.flatMap(p => p.results).map(x => ({ ...x, media_type: 'movie' })).filter(fresh).sort((a, b) => b.popularity - a.popularity);
     } else {
-      const ids = (S.subs || []).map(p => p.id).join('|');
-      const q = T => { const dk = T === 'movie' ? 'primary_release_date' : 'first_air_date'; return api('/discover/' + T, { watch_region: S.region, with_watch_providers: ids, with_watch_monetization_types: 'flatrate|free|ads', sort_by: dk + '.desc', [dk + '.lte']: today(), 'vote_count.gte': T === 'movie' ? 10 : 3 }); };
+      const ids = active().map(p => p.id).join('|');
+      const q = T => { const dk = T === 'movie' ? 'primary_release_date' : 'first_air_date'; return api('/discover/' + T, { watch_region: S.region, with_watch_providers: ids, with_watch_monetization_types: MT[S.mode], sort_by: dk + '.desc', [dk + '.lte']: today(), 'vote_count.gte': T === 'movie' ? 10 : 3 }); };
       const [m, t] = await Promise.all([q('movie'), q('tv')]);
       items = [...m.results.map(x => ({ ...x, media_type: 'movie' })), ...t.results.map(x => ({ ...x, media_type: 'tv' }))]
         .filter(fresh).sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
@@ -897,6 +931,7 @@ function deepLink(n, t, T) {
   if (/youtube/i.test(n)) return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(T === 'movie' ? t + ' ganzer film' : t);
   if (/disney/i.test(n)) return 'https://www.disneyplus.com/search?q=' + q;
   if (/apple/i.test(n)) return 'https://tv.apple.com/search?term=' + q;
+  if (/google/i.test(n)) return 'https://play.google.com/store/search?q=' + q + '&c=movies';
   return null;
 }
 const uniq = a => { const s = new Set(); return a.filter(p => !s.has(p.provider_id) && s.add(p.provider_id)); };
@@ -942,14 +977,17 @@ async function openDetail(id, T, play) {
   const wp = d['watch/providers']?.results?.[S.region] || {};
   const own = new Set((S.subs || []).map(p => p.id));
   const incl = uniq([...(wp.flatrate || []), ...(wp.free || []), ...(wp.ads || [])]);
-  const paid = uniq([...(wp.rent || []), ...(wp.buy || [])]).filter(p => !incl.some(q => q.provider_id === p.provider_id));
   const mine = incl.filter(p => own.has(p.provider_id));
-  const minePaid = paid.filter(p => own.has(p.provider_id));
   const others = incl.filter(p => !own.has(p.provider_id));
-  const otherPaid = paid.filter(p => !own.has(p.provider_id));
-  const watch = (p, sub) => {
+  const shopIds = new Set((S.shops || []).map(p => p.id));
+  const rentIds = new Set((wp.rent || []).map(p => p.provider_id)), buyIds = new Set((wp.buy || []).map(p => p.provider_id));
+  const paid = uniq([...(wp.rent || []), ...(wp.buy || [])]);
+  const myShops = paid.filter(p => shopIds.has(p.provider_id) || own.has(p.provider_id));
+  const otherShops = paid.filter(p => !shopIds.has(p.provider_id) && !own.has(p.provider_id));
+  const how = p => [rentIds.has(p.provider_id) && 'leihen', buyIds.has(p.provider_id) && 'kaufen'].filter(Boolean).join(' oder ');
+  const watch = (p, label, sub, cls) => {
     const href = deepLink(p.provider_name, t, T) || wp.link;
-    return `<a class="watch glass" href="${esc(href)}" target="_blank" rel="noopener"><img src="${IMG}w92${esc(p.logo_path)}" alt=""><span><b>Auf ${esc(brand(p.provider_name))} ansehen</b><small>${sub}</small></span>${ico('out')}</a>`;
+    return `<a class="watch glass" href="${esc(href)}" target="_blank" rel="noopener"><img src="${IMG}w92${esc(p.logo_path)}" alt=""><span><b>${esc(label)}</b><small class="${cls}">${sub}</small></span>${ico('out')}</a>`;
   };
   const logos = a => `<div class="logos">${a.map(p => `<img src="${IMG}w92${esc(p.logo_path)}" alt="${esc(p.provider_name)}" title="${esc(p.provider_name)}">`).join('')}</div>`;
   const cast = (d.credits?.cast || []).slice(0, 16);
@@ -958,6 +996,13 @@ async function openDetail(id, T, play) {
     : (d.created_by || []).map(c => c.name).join(', ');
   const recs = (d.recommendations?.results || []).filter(x => x.poster_path).slice(0, 18);
   const seasons = T === 'tv' ? (d.seasons || []).filter(s => s.season_number > 0 && s.episode_count) : [];
+  const aboSec = `<section class="avail"><h3><span class="pill ok">Im Abo</span>Ohne Extrakosten</h3>
+    ${mine.length ? mine.map(p => watch(p, `Auf ${brand(p.provider_name)} ansehen`, 'In deinem Abo enthalten', 'ok')).join('') : `<p class="facts mute">In keinem deiner Abos enthalten.</p>`}
+    ${others.length ? `<p class="facts mute sm">${mine.length ? 'Auch im Abo bei' : 'Im Abo bei'}</p>${logos(others)}` : ''}</section>`;
+  const buySec = `<section class="avail"><h3><span class="pill pay">Extra</span>Leihen oder kaufen</h3>
+    ${myShops.length ? myShops.map(p => watch(p, `Bei ${brand(p.provider_name)} ${how(p)}`, 'Kostet extra, einzeln bezahlen', 'pay')).join('') : paid.length ? '' : `<p class="facts mute">Gerade nirgends zum Leihen oder Kaufen.</p>`}
+    ${otherShops.length ? `<p class="facts mute sm">${myShops.length ? 'Auch bei' : 'Erhältlich bei'}</p>${logos(otherShops)}` : ''}</section>`;
+  const status = mine.length ? '<span class="pill ok">Im Abo</span>' : paid.length ? '<span class="pill pay">Nur leihen oder kaufen</span>' : incl.length ? '<span class="pill">In anderen Abos</span>' : '';
   P.innerHTML = closeB + `
     <div class="dhero" id="dh">
       ${heroBd ? `<img class="fade" ${srcB(heroBd, '(max-width:900px) 100vw, 900px')} alt="">` : ''}
@@ -968,6 +1013,7 @@ async function openDetail(id, T, play) {
       <h2 class="dt${logo ? ' sr' : ''}">${esc(t)}</h2>
       ${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}
       <div class="meta">
+        ${status}
         ${d.vote_average ? `<span class="star">★ ${de1(d.vote_average)}</span>` : ''}
         ${y ? `<span>${esc(y)}</span>` : ''}
         ${fsk ? `<span class="fsk">FSK ${esc(fsk)}</span>` : ''}
@@ -978,12 +1024,7 @@ async function openDetail(id, T, play) {
         ${tr ? `<button class="btn white" data-vid="${esc(tr.key)}">${ico('play')}Trailer</button>` : ''}
         <button class="btn glass" data-add="${esc(k)}">${listBtn(k)}</button>
       </div>
-      <h3>Ansehen in deinen Abos</h3>
-      ${mine.length || minePaid.length
-        ? mine.map(p => watch(p, 'Im Abo enthalten')).join('') + minePaid.map(p => watch(p, 'Leihen oder kaufen')).join('')
-        : `<p class="facts mute">Gerade in keinem deiner Abos enthalten.</p>`}
-      ${others.length ? `<h3>Auch im Abo bei</h3>${logos(others)}` : ''}
-      ${otherPaid.length ? `<h3>Leihen oder kaufen bei</h3>${logos(otherPaid)}` : ''}
+      ${S.mode === 'kauf' ? buySec + aboSec : aboSec + buySec}
       <p class="ov">${esc(d.overview || 'Noch keine deutsche Beschreibung vorhanden.')}</p>
       ${d.genres?.length ? `<p class="facts"><span class="mute">Genres:</span> ${esc(d.genres.map(x => x.name).join(', '))}</p>` : ''}
       ${crew ? `<p class="facts"><span class="mute">${T === 'movie' ? 'Regie' : 'Idee'}:</span> ${esc(crew)}</p>` : ''}
@@ -1045,7 +1086,7 @@ function lbCount() { const L = $('#lbs'); $('#lbn').textContent = `${Math.round(
 $('#lbs').addEventListener('scroll', lbCount, { passive: true });
 
 /* Einstellungen */
-let draft = new Set();
+let draft = new Set(), draftShop = new Set();
 async function openSettings() {
   openModal('#settings');
   $('#key').value = S.key;
@@ -1053,18 +1094,20 @@ async function openSettings() {
   $('#auto').checked = S.auto;
   $('#keyErr').textContent = '';
   draft = new Set((S.subs || []).map(p => p.id));
+  draftShop = new Set((S.shops || []).map(p => p.id));
   await renderProvs();
 }
-async function renderProvs() {
-  const box = $('#provs');
+const renderProvs = () => Promise.all([provBox('#provs', draft, '#pf'), provBox('#shops', draftShop, '#sf')]);
+async function provBox(sel, set, fsel) {
+  const box = $(sel);
   if (!S.key) { box.innerHTML = '<p class="mute">Zuerst einen TMDB-Schlüssel eintragen.</p>'; return; }
   box.innerHTML = '<p class="mute">Lädt…</p>';
   try {
     const all = await loadProviders();
-    const f = $('#pf').value.trim().toLowerCase();
+    const f = $(fsel).value.trim().toLowerCase();
     const list = all.filter(p => !f || p.provider_name.toLowerCase().includes(f))
-      .sort((a, b) => draft.has(b.provider_id) - draft.has(a.provider_id));
-    box.innerHTML = list.map(p => `<label class="prov"><input type="checkbox" value="${esc(p.provider_id)}"${draft.has(p.provider_id) ? ' checked' : ''}><img src="${IMG}w92${esc(p.logo_path)}" alt="" loading="lazy"><span>${esc(p.provider_name)}</span></label>`).join('') || '<p class="mute">Kein Dienst gefunden.</p>';
+      .sort((a, b) => set.has(b.provider_id) - set.has(a.provider_id));
+    box.innerHTML = list.map(p => `<label class="prov"><input type="checkbox" value="${esc(p.provider_id)}"${set.has(p.provider_id) ? ' checked' : ''}><img src="${IMG}w92${esc(p.logo_path)}" alt="" loading="lazy"><span>${esc(p.provider_name)}</span></label>`).join('') || '<p class="mute">Kein Dienst gefunden.</p>';
   } catch (e) { box.innerHTML = '<p class="mute">Dienste konnten nicht geladen werden.</p>'; fail(e); }
 }
 const checkKey = k => api('/configuration', {}, k);
@@ -1114,7 +1157,7 @@ document.addEventListener('error', e => {
 }, true);
 
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-close],[data-add],[data-play],[data-info],[data-inline],[data-vid],[data-lb],[data-season],[data-dot],[data-go],[data-id],[data-f],[data-t],[data-v],[data-n],[data-open]');
+  const el = e.target.closest('[data-close],[data-add],[data-play],[data-info],[data-inline],[data-vid],[data-lb],[data-season],[data-dot],[data-go],[data-id],[data-f],[data-t],[data-v],[data-n],[data-m],[data-open]');
   if (!el) return;
   const ds = el.dataset;
   if (ds.close !== undefined) return closeModal(el.closest('.modal'));
@@ -1128,6 +1171,13 @@ document.addEventListener('click', e => {
   if (ds.dot) { H.user = true; return setSlide(Number(ds.dot), true); }
   if (ds.go) { H.user = true; const n = H.items.length; if (n) setSlide((H.i + Number(ds.go) + n) % n, true); return; }
   if (ds.id) return openDetail(ds.id, ds.type);
+  if (ds.m) {
+    S.mode = ds.m; store.set('mode', S.mode);
+    if (!groups().some(g => g.label === S.filter)) S.filter = 'all';
+    rendered.new = 0;
+    renderChips(); renderHome(); scrollTo(0, 0);
+    return;
+  }
   if (ds.f) { S.filter = ds.f; renderChips(); renderHome(); scrollTo(0, 0); return; }
   if (ds.t) { S.type = ds.t; store.set('type', S.type); renderChips(); renderHome(); return; }
   if (ds.v) return go(ds.v);
@@ -1147,10 +1197,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stopH
 const lensObs = new ResizeObserver(moveLens);
 lensObs.observe($('#tabbar'));
 $('#q').addEventListener('input', () => { clearTimeout(st); st = setTimeout(renderSearch, 350); });
-$('#pf').addEventListener('input', renderProvs);
+$('#pf').addEventListener('input', () => provBox('#provs', draft, '#pf'));
+$('#sf').addEventListener('input', () => provBox('#shops', draftShop, '#sf'));
 $('#provs').addEventListener('change', e => {
   const id = Number(e.target.value);
   if (e.target.checked) draft.add(id); else draft.delete(id);
+});
+$('#shops').addEventListener('change', e => {
+  const id = Number(e.target.value);
+  if (e.target.checked) draftShop.add(id); else draftShop.delete(id);
 });
 $('#region').addEventListener('change', async () => {
   const old = S.region;
@@ -1177,8 +1232,10 @@ $('#saveSettings').addEventListener('click', async () => {
   S.auto = $('#auto').checked; store.set('auto', S.auto);
   try {
     const all = await loadProviders();
-    S.subs = all.filter(p => draft.has(p.provider_id)).map(p => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path }));
+    S.subs = all.filter(p => draft.has(p.provider_id)).map(slim);
+    S.shops = all.filter(p => draftShop.has(p.provider_id)).map(slim);
     store.set('subs', S.subs);
+    store.set('shops', S.shops);
   } catch {}
   if (!groups().some(g => g.label === S.filter)) S.filter = 'all';
   closeModal($('#settings'));
