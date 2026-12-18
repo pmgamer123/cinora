@@ -49,6 +49,7 @@ img.bad{visibility:hidden}
 .brand{display:flex;align-items:center;gap:8px;margin-right:auto;font:600 27px/1 Outfit,-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;letter-spacing:.01em}
 .brand span{background:linear-gradient(180deg,#fff 30%,#ffc9d0);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:2px}
 .mark{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 10px rgba(255,48,72,.55))}
+@media (max-width:440px){#top .brand span{display:none}#typeSeg button{padding:0 12px}}
 .seg{display:flex;border-radius:999px;padding:3px}
 .seg button{padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;color:#d4d4d8;min-height:36px;white-space:nowrap}
 .seg button.on{background:rgba(255,255,255,.92);color:#000}
@@ -300,6 +301,7 @@ ol.steps a{color:#fff;font-weight:600}
   <div class="hrow">
     <div class="brand" aria-label="Cinora"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="mkr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ff8b99"/></linearGradient><linearGradient id="mkt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7183"/><stop offset="1" stop-color="#e3102c"/></linearGradient></defs><path d="M388.4 152.6 A168 168 0 1 0 388.4 359.4" fill="none" stroke="url(#mkr)" stroke-width="46" stroke-linecap="round"/><path d="M238.0 191.0Q212.0 176.0 212.0 206.0L212.0 306.0Q212.0 336.0 238.0 321.0L324.0 271.0Q350.0 256.0 324.0 241.0Z" fill="url(#mkt)"/></svg><span>Cinora</span></div>
     <div class="seg glass homeonly" id="typeSeg">
+      <button data-t="all">Alle</button>
       <button data-t="movie" class="on">Filme</button>
       <button data-t="tv">Serien</button>
     </div>
@@ -656,28 +658,31 @@ function toggleList(k) {
 
 /* Startseite */
 function rowsFor() {
-  const T = S.type, all = groups();
+  const Ts = S.type === 'all' ? ['movie', 'tv'] : [S.type], all = groups();
   const gs = S.filter === 'all' ? all : all.filter(g => g.label === S.filter);
   const ids = gs.flatMap(g => g.ids).join('|');
   const mt = MT[S.mode], kauf = S.mode === 'kauf';
   const base = ids ? { watch_region: S.region, with_watch_providers: ids, with_watch_monetization_types: mt } : { watch_region: S.region, with_watch_monetization_types: mt };
   const where = { abo: 'in deinen Abos', kauf: 'zum Leihen & Kaufen', alle: 'bei deinen Diensten' }[S.mode];
   const lab = !ids ? (kauf ? 'zum Leihen & Kaufen' : 'überall') : S.filter === 'all' ? where : (kauf ? `bei ${gs[0].label} zum Kaufen` : `auf ${gs[0].label}`);
-  const dk = T === 'movie' ? 'primary_release_date' : 'first_air_date';
-  const D = '/discover/' + T;
-  const G = T === 'movie'
-    ? [[28, 'Action'], [35, 'Komödien'], [53, 'Thriller'], [16, 'Animation'], [27, 'Horror'], [10749, 'Liebesfilme'], [878, 'Science-Fiction'], [99, 'Dokumentationen']]
-    : [[10759, 'Action & Abenteuer'], [35, 'Comedy'], [80, 'Krimi'], [18, 'Drama'], [10765, 'Sci-Fi & Fantasy'], [16, 'Animation'], [9648, 'Mystery'], [99, 'Dokus']];
-  const wideG = new Set([53, 80, 878, 9648]);
+  const dk = T => T === 'movie' ? 'primary_release_date' : 'first_air_date';
+  const disc = (params, sort) => ({ sort, parts: Ts.map(T => ({ T, path: '/discover/' + T, params: params(T) })) });
+  /* Genre: Name, Film-ID, Serien-ID, breite Karten */
+  const G = {
+    movie: [['Action', 28], ['Komödien', 35], ['Thriller', 53, 0, 1], ['Animation', 16], ['Horror', 27], ['Liebesfilme', 10749], ['Science-Fiction', 878, 0, 1], ['Dokumentationen', 99]],
+    tv: [['Action & Abenteuer', 0, 10759], ['Comedy', 0, 35], ['Krimi', 0, 80, 1], ['Drama', 0, 18], ['Sci-Fi & Fantasy', 0, 10765, 1], ['Animation', 0, 16], ['Mystery', 0, 9648, 1], ['Dokus', 0, 99]],
+    all: [['Action & Abenteuer', 28, 10759], ['Komödien', 35, 35], ['Krimi', 80, 80, 1], ['Drama', 18, 18], ['Sci-Fi & Fantasy', 878, 10765, 1], ['Animation', 16, 16], ['Mystery', 9648, 9648, 1], ['Dokus', 99, 99]]
+  }[S.type];
   return [
-    { t: `Top 10 ${lab}`, kind: 'top', q: [D, { ...base, sort_by: 'popularity.desc' }] },
-    { t: `Neu ${lab}`, kind: 'wide', q: [D, { ...base, sort_by: dk + '.desc', [dk + '.lte']: today(), 'vote_count.gte': T === 'movie' ? 15 : 5 }] },
-    ...(S.filter === 'all' && all.length > 1 ? all.map(g => ({ t: kauf ? `Bei ${g.label} leihen & kaufen` : `Beliebt auf ${g.label}`, badge: g, q: [D, { watch_region: S.region, with_watch_providers: g.ids.join('|'), with_watch_monetization_types: mt, sort_by: 'popularity.desc' }] })) : []),
-    { t: 'Überall im Trend', kind: 'wide', q: [`/trending/${T}/week`, {}] },
-    { t: `Hoch bewertet ${lab}`, q: [D, { ...base, sort_by: 'vote_average.desc', 'vote_count.gte': T === 'movie' ? 1500 : 400 }] },
-    ...G.map(([id, n]) => ({ t: n, kind: wideG.has(id) ? 'wide' : '', q: [D, { ...base, with_genres: id, sort_by: 'popularity.desc' }] }))
+    { t: `Top 10 ${lab}`, kind: 'top', ...disc(() => ({ ...base, sort_by: 'popularity.desc' }), 'pop') },
+    { t: `Neu ${lab}`, kind: 'wide', ...disc(T => ({ ...base, sort_by: dk(T) + '.desc', [dk(T) + '.lte']: today(), 'vote_count.gte': T === 'movie' ? 15 : 5 }), 'date') },
+    ...(S.filter === 'all' && all.length > 1 ? all.map(g => ({ t: kauf ? `Bei ${g.label} leihen & kaufen` : `Beliebt auf ${g.label}`, badge: g, ...disc(() => ({ watch_region: S.region, with_watch_providers: g.ids.join('|'), with_watch_monetization_types: mt, sort_by: 'popularity.desc' }), 'pop') })) : []),
+    { t: 'Überall im Trend', kind: 'wide', parts: [{ path: `/trending/${S.type}/week`, params: {} }] },
+    { t: `Hoch bewertet ${lab}`, ...disc(T => ({ ...base, sort_by: 'vote_average.desc', 'vote_count.gte': T === 'movie' ? 1500 : 400 }), 'vote') },
+    ...G.map(([n, mid, tid, wide]) => ({ t: n, kind: wide ? 'wide' : '', ...disc(T => ({ ...base, with_genres: T === 'movie' ? mid : tid, sort_by: 'popularity.desc' }), 'pop') }))
   ];
 }
+const SORTS = { pop: (a, b) => b.popularity - a.popularity, date: (a, b) => dateOf(b).localeCompare(dateOf(a)), vote: (a, b) => b.vote_average - a.vote_average };
 let hgen = 0;
 function renderHome() {
   const g = ++hgen, rows = rowsFor();
@@ -689,9 +694,10 @@ function renderHome() {
   $('#rows').innerHTML = rows.map((r, i) => `<section class="row" id="r${i}"><h2>${r.badge?.logo ? `<img src="${IMG}w92${esc(r.badge.logo)}" alt="">` : ''}${esc(r.t)}</h2><div class="rail">${skelCards(r.kind)}</div></section>`).join('');
   rows.forEach(async (r, i) => {
     try {
-      const d = await api(...r.q);
+      const res = await Promise.all(r.parts.map(p => api(p.path, p.params).then(d => (d.results || []).map(x => ({ ...x, media_type: x.media_type || p.T })))));
       if (g !== hgen) return;
-      let items = (d.results || []).filter(x => r.kind === 'wide' ? x.backdrop_path : x.poster_path);
+      let items = res.flat().filter(x => (x.media_type === 'movie' || x.media_type === 'tv') && (r.kind === 'wide' ? x.backdrop_path : x.poster_path));
+      if (r.parts.length > 1) items.sort(SORTS[r.sort]);
       if (r.kind === 'top') items = items.slice(0, 10);
       const el = $('#r' + i);
       if (!items.length) { el.remove(); return; }
